@@ -13,41 +13,14 @@ jobs:
       fail-fast: true
       matrix:
         os: [ubuntu-latest, windows-latest]
-        php: [8.4, 8.3, 8.2, 8.1, 8.0]
-        laravel: [9.*, 10.*, 11.*, 12.*, 13.*]
+        php: [8.5, 8.4, 8.3]
+        laravel: [11.*, 12.*, 13.*]
         stability: [prefer-lowest, prefer-stable]
         exclude:
-          - php: 8.0
-            laravel: 10.*
-          - php: 8.0
+          # Laravel 11 supports PHP 8.2-8.4, and Pest 2 has no PHP 8.5 compatible paratest.
+          - php: 8.5
             laravel: 11.*
-          - php: 8.0
-            laravel: 12.*
-          - php: 8.0
-            laravel: 13.*
-          - php: 8.1
-            laravel: 11.*
-          - php: 8.1
-            laravel: 12.*
-          - php: 8.1
-            laravel: 13.*
-          - php: 8.2
-            laravel: 9.*
-          - php: 8.2
-            laravel: 13.*
-          - php: 8.3
-            laravel: 9.*
-          - php: 8.4
-            laravel: 9.*
         include:
-          - laravel: 9.*
-            testbench: 7.*
-            pest: 1.*
-            collision: 6.*
-          - laravel: 10.*
-            testbench: 8.*
-            pest: 1.*
-            collision: 6.*
           - laravel: 11.*
             testbench: ^9.5
             pest: 2.*
@@ -78,6 +51,12 @@ jobs:
         run: |
           echo "::add-matcher::${{ runner.tool_cache }}/php.json"
           echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
+
+      # Laravel 11 is EOL and every 11.x release is affected by security advisories,
+      # which makes Composer refuse to resolve it.
+      - name: Allow installing Laravel with known advisories
+        if: matrix.laravel == '11.*'
+        run: composer config policy.advisories.block false
 
       - name: Install dependencies
         run: |

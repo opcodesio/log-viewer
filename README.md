@@ -55,8 +55,8 @@ Documentation can be found on the [official website](https://log-viewer.opcodes.
 
 ### Requirements
 
-- **PHP 8.0+**
-- **Laravel 8+**
+- **PHP 8.3+**
+- **Laravel 11+**
 
 ### Installation
 
