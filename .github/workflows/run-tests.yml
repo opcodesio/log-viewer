@@ -16,6 +16,10 @@ jobs:
         php: [8.5, 8.4, 8.3]
         laravel: [11.*, 12.*, 13.*]
         stability: [prefer-lowest, prefer-stable]
+        exclude:
+          # Laravel 11 supports PHP 8.2-8.4, and Pest 2 has no PHP 8.5 compatible paratest.
+          - php: 8.5
+            laravel: 11.*
         include:
           - laravel: 11.*
             testbench: ^9.5
