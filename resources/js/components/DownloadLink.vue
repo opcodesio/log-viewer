@@ -1,11 +1,16 @@
 <script setup>
 import { CloudArrowDownIcon } from '@heroicons/vue/24/outline';
 import axios from 'axios';
+import { useHostStore } from '../stores/hosts.js';
 
-const props = defineProps(['url']);
+// type: 'files' or 'folders'
+const props = defineProps(['type', 'identifier']);
+const hostStore = useHostStore();
 
 const requestFileDownload = () => {
-  axios.get(`${props.url}/request`)
+  axios.get(`${LogViewer.basePath}/api/${props.type}/${props.identifier}/download/request`, {
+    params: { host: hostStore.hostQueryParam },
+  })
     .then((response) => {
       downloadFromUrl(response.data.url);
     }).catch((error) => {
