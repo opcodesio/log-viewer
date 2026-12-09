@@ -4,7 +4,7 @@ namespace Opcodes\LogViewer\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Opcodes\LogViewer\Facades\LogViewer;
 
@@ -20,27 +20,25 @@ class ForwardRequestToHostMiddleware
         if ($host) {
             $actionPath = Str::replaceFirst(config('log-viewer.route_path'), '', $request->path());
             $url = $host->host.$actionPath.(! empty($query) ? '?'.http_build_query($query) : '');
-            $headers = array_merge([
-                'X-Forwarded-Host' => $request->getHost(),
-                'X-Forwarded-Port' => $request->getPort(),
-                'X-Forwarded-Proto' => $request->getScheme(),
-            ], $host->headers ?? []);
 
-            $proxyRequest = Http::withHeaders($headers)->acceptJson();
+            $response = $host->httpClient()
+                ->withHeaders([
+                    'X-Forwarded-Host' => $request->getHost(),
+                    'X-Forwarded-Port' => $request->getPort(),
+                    'X-Forwarded-Proto' => $request->getScheme(),
+                ])
+                ->acceptJson()
+                ->send($request->method(), $url);
 
-            if ($host->auth && isset($host->auth['token'])) {
-                $proxyRequest = $proxyRequest->withToken($host->auth['token']);
-            } elseif ($host->auth && isset($host->auth['username']) && isset($host->auth['password'])) {
-                $proxyRequest = $proxyRequest->withBasicAuth($host->auth['username'], $host->auth['password']);
-            } elseif ($host->auth && isset($host->auth['digest'])) {
-                $proxyRequest = $proxyRequest->withDigestAuth($host->auth['username'], $host->auth['password']);
+            // The browser cannot reach the remote's signed URL with the host's auth, so hand it a local one to proxy through.
+            if ($response->successful() && $request->routeIs('log-viewer.files.request-download', 'log-viewer.folders.request-download')) {
+                return response()->json([
+                    'url' => URL::temporarySignedRoute('log-viewer.hosts.download', now()->addMinute(), [
+                        'hostIdentifier' => $host->identifier,
+                        'path' => Str::beforeLast($actionPath, '/request'),
+                    ]),
+                ]);
             }
-
-            if (! $host->verifyServerCertificate) {
-                $proxyRequest = $proxyRequest->withoutVerifying();
-            }
-
-            $response = $proxyRequest->send($request->method(), $url);
 
             return response(
                 $response->body(),
