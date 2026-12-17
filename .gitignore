@@ -13,3 +13,10 @@ testbench.yaml
 /vendor
 /node_modules
 /tests/Feature/performance_test.log
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*
