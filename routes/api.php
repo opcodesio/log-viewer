@@ -34,3 +34,7 @@ Route::get('folders/{folderIdentifier}/download', 'FoldersController@download')
 Route::get('files/{fileIdentifier}/download', 'FilesController@download')
     ->middleware(ValidateSignature::class)
     ->name('log-viewer.files.download');
+
+Route::get('hosts/{hostIdentifier}/download', 'HostsController@download')
+    ->middleware(ValidateSignature::class)
+    ->name('log-viewer.hosts.download');

@@ -45,7 +45,7 @@
             </MenuItem>
 
             <MenuItem v-if="logFile.can_download" @click.stop v-slot="{ active }">
-              <DownloadLink :url="logFile.download_url" :class="[active ? 'active' : '']" />
+              <DownloadLink type="files" :identifier="logFile.identifier" :class="[active ? 'active' : '']" />
             </MenuItem>
 
             <template v-if="logFile.can_delete">

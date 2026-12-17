@@ -137,7 +137,7 @@
                     </MenuItem>
 
                     <MenuItem v-if="folder.can_download" v-slot="{ active }">
-                      <DownloadLink :url="folder.download_url" @click.stop :class="[active ? 'active' : '']" />
+                      <DownloadLink type="folders" :identifier="folder.identifier" @click.stop :class="[active ? 'active' : '']" />
                     </MenuItem>
 
                     <template v-if="folder.can_delete">

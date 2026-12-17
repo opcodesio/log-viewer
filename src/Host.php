@@ -2,6 +2,8 @@
 
 namespace Opcodes\LogViewer;
 
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Http;
 use Opcodes\LogViewer\Utils\Utils;
 
 class Host
@@ -34,5 +36,27 @@ class Host
     public function isRemote(): bool
     {
         return ! is_null($this->host);
+    }
+
+    /**
+     * An HTTP client for this host, with its configured headers, auth and certificate verification.
+     */
+    public function httpClient(): PendingRequest
+    {
+        $request = Http::withHeaders($this->headers ?? []);
+
+        if ($this->auth && isset($this->auth['token'])) {
+            $request = $request->withToken($this->auth['token']);
+        } elseif ($this->auth && isset($this->auth['username']) && isset($this->auth['password'])) {
+            $request = $request->withBasicAuth($this->auth['username'], $this->auth['password']);
+        } elseif ($this->auth && isset($this->auth['digest'])) {
+            $request = $request->withDigestAuth($this->auth['username'], $this->auth['password']);
+        }
+
+        if (! $this->verifyServerCertificate) {
+            $request = $request->withoutVerifying();
+        }
+
+        return $request;
     }
 }
