@@ -20,8 +20,37 @@ class LaravelLog extends Log
         ['label' => 'Message', 'data_path' => 'message'],
     ];
 
+    /**
+     * Monolog's JsonFormatter writes these record keys back to back, after the message and context.
+     * Matching them at the last "level_name" key avoids same-named keys nested inside the context.
+     */
+    protected static string $jsonRecordRegex = '/\G"level_name":"(?P<level>[A-Z]+)","channel":"[^"]*","datetime":"(?P<datetime>[^"]+)"/';
+
+    public static function matches(string $text, ?int &$timestamp = null, ?string &$level = null): bool
+    {
+        $offset = str_starts_with($text, '{') ? strrpos($text, '"level_name":"') : false;
+
+        if ($offset === false || preg_match(static::$jsonRecordRegex, $text, $matches, 0, $offset) !== 1) {
+            return parent::matches($text, $timestamp, $level);
+        }
+
+        try {
+            $timestamp = static::parseDatetime($matches['datetime'])?->timestamp;
+        } catch (\Exception $exception) {
+            return false;
+        }
+
+        $level = $matches['level'];
+
+        return true;
+    }
+
     protected function parseText(array &$matches = []): void
     {
+        if ($this->parseJsonText()) {
+            return;
+        }
+
         $this->text = mb_convert_encoding(rtrim($this->text, "\t\n\r"), 'UTF-8', 'UTF-8');
         $length = strlen($this->text);
 
@@ -84,6 +113,37 @@ class LaravelLog extends Log
     protected function fillMatches(array $matches = []): void
     {
         //
+    }
+
+    /**
+     * Parses a single-line record written by Monolog's JsonFormatter.
+     */
+    protected function parseJsonText(): bool
+    {
+        if (! str_starts_with($this->text, '{')) {
+            return false;
+        }
+
+        $record = json_decode($this->text, true);
+
+        if (! is_array($record) || ! isset($record['level_name'], $record['datetime'])) {
+            return false;
+        }
+
+        $length = strlen($this->text);
+
+        $this->datetime = static::parseDatetime($record['datetime'])?->setTimezone(LogViewer::timezone());
+        $this->level = strtoupper($record['level_name']);
+        $this->message = trim((string) ($record['message'] ?? ''));
+        $this->context = is_array($record['context'] ?? null) ? $record['context'] : [];
+        $this->extra = array_merge(is_array($record['extra'] ?? null) ? $record['extra'] : [], [
+            'environment' => $record['channel'] ?? null,
+            'log_size' => $length,
+            'log_size_formatted' => Utils::bytesForHumans($length),
+        ]);
+        $this->text = $this->message;
+
+        return true;
     }
 
     protected static function regexPattern(): string

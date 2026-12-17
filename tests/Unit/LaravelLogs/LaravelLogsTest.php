@@ -2,6 +2,7 @@
 
 use Opcodes\LogViewer\LogLevels\LaravelLogLevel;
 use Opcodes\LogViewer\Logs\LaravelLog;
+use Opcodes\LogViewer\Logs\LogType;
 use Opcodes\LogViewer\Utils\Utils;
 
 use function PHPUnit\Framework\assertEquals;
@@ -320,4 +321,58 @@ EOF;
         ->and($log->context['exception'])->toBe($expectedStackTrace)
         ->and($log->context['exception'])->toContain('/vendor/symfony/http-kernel/')
         ->and($log->context['exception'])->toContain('/vendor/laravel/framework/');
+});
+
+it('can understand logs written by the Monolog JsonFormatter', function () {
+    $text = '{"message":"User logged in","context":{"user_id":5},"level":200,"level_name":"INFO","channel":"production","datetime":"2024-10-18T12:00:00.123456+00:00","extra":{"request_id":"abc"}}';
+
+    expect(LaravelLog::matches($text, $timestamp, $level))->toBeTrue()
+        ->and($timestamp)->toBe(1729252800)
+        ->and($level)->toBe('INFO');
+
+    $log = new LaravelLog($text, 'laravel.log', 0, 0);
+
+    expect($log->level)->toBe(LaravelLogLevel::Info)
+        ->and($log->datetime->toDateTimeString())->toBe('2024-10-18 12:00:00')
+        ->and($log->message)->toBe('User logged in')
+        ->and($log->getOriginalText())->toBe('User logged in')
+        ->and($log->context)->toBe(['user_id' => 5])
+        ->and($log->extra['request_id'])->toBe('abc')
+        ->and($log->extra['environment'])->toBe('production')
+        ->and($log->extra['log_size'])->toBe(strlen($text));
+});
+
+it('reads the record fields of a JSON log even when the context repeats their keys', function () {
+    $text = '{"message":"Webhook received","context":{"payload":{"level_name":"DEBUG","channel":"remote","datetime":"2020-01-01T00:00:00+00:00"}},"level":400,"level_name":"ERROR","channel":"production","datetime":"2024-10-18T12:00:00+00:00","extra":{}}';
+
+    expect(LaravelLog::matches($text, $timestamp, $level))->toBeTrue()
+        ->and($timestamp)->toBe(1729252800)
+        ->and($level)->toBe('ERROR');
+
+    $log = new LaravelLog($text);
+
+    expect($log->level)->toBe(LaravelLogLevel::Error)
+        ->and($log->datetime->toDateTimeString())->toBe('2024-10-18 12:00:00')
+        ->and($log->extra['environment'])->toBe('production')
+        ->and($log->context['payload']['level_name'])->toBe('DEBUG');
+});
+
+it('lists every entry of a file written by the Monolog JsonFormatter', function () {
+    $file = generateLogFile('json.log', <<<'LOG'
+{"message":"First","context":{},"level":100,"level_name":"DEBUG","channel":"local","datetime":"2024-10-18T12:00:00+00:00","extra":{}}
+{"message":"Second","context":{"exception":{"class":"RuntimeException","message":"Boom"}},"level":400,"level_name":"ERROR","channel":"local","datetime":"2024-10-18T12:00:01+00:00","extra":{}}
+[2024-10-18 12:00:02] local.WARNING: Third
+with a second line
+{"message":"Fourth","context":[],"level":200,"level_name":"INFO","channel":"local","datetime":"2024-10-18T12:00:03+00:00","extra":[]}
+LOG);
+
+    expect($file->type()->value)->toBe(LogType::LARAVEL);
+
+    $logs = $file->logs()->scan()->get();
+
+    expect($logs)->toHaveCount(4)
+        ->and(array_map(fn ($log) => $log->message, $logs))->toBe(['First', 'Second', 'Third', 'Fourth'])
+        ->and(array_map(fn ($log) => $log->level, $logs))->toBe(['DEBUG', 'ERROR', 'WARNING', 'INFO'])
+        ->and($logs[1]->context['exception']['class'])->toBe('RuntimeException')
+        ->and($logs[2]->getOriginalText())->toBe("Third\nwith a second line");
 });
