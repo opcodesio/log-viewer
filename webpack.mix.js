@@ -29,4 +29,4 @@ mix.options({
         // }
     });
 
-mix.disableSuccessNotifications();
+mix.disableNotifications();
