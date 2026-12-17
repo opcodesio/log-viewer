@@ -78,14 +78,14 @@ class Utils
 
     public static function glob_recursive($pattern, $flags = 0): array
     {
-        $files = glob($pattern, $flags) ?: [];
+        $fileGroups = [glob($pattern, $flags) ?: []];
         $folders = glob(dirname($pattern).'/*', GLOB_ONLYDIR | GLOB_NOSORT) ?: [];
 
         foreach ($folders as $dir) {
-            $files = array_merge($files, static::glob_recursive($dir.'/'.basename($pattern), $flags));
+            $fileGroups[] = static::glob_recursive($dir.'/'.basename($pattern), $flags);
         }
 
-        return $files;
+        return array_merge(...$fileGroups);
     }
 
     public static function getLocalIP(bool $cached = true): string
