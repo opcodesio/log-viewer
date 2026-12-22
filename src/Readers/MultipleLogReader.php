@@ -36,7 +36,7 @@ class MultipleLogReader
 
     public function exceptLevels($levels = null): self
     {
-        $this->exceptLevels = $levels;
+        $this->exceptLevels = is_string($levels) ? [$levels] : $levels;
 
         return $this;
     }

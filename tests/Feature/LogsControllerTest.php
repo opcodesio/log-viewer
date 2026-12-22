@@ -90,3 +90,19 @@ test('logs can exclude full_text property when requested', function () {
     expect($response->json('logs'))->toHaveCount(1);
     expect($response->json('logs.0'))->not->toHaveKey('full_text');
 });
+
+test('multi-file search accepts a single excluded level given as a string', function () {
+    generateLogFiles(['excludelevela.log', 'excludelevelb.log'], implode(PHP_EOL, [
+        makeLaravelLogEntry(message: 'needle one', level: 'error'),
+        makeLaravelLogEntry(message: 'needle two', level: 'info'),
+    ]));
+
+    $response = getJson(route('log-viewer.logs', [
+        'query' => 'needle',
+        'exclude_levels' => 'ERROR',
+    ]));
+
+    $response->assertOk();
+    expect($response->json('logs'))->toHaveCount(2)
+        ->and(array_column($response->json('logs'), 'level'))->toBe(['INFO', 'INFO']);
+});
